@@ -20,27 +20,35 @@
 
   <groupId>org.apache.spark</groupId>
   <artifactId>spark-streaming-sql-kinesis-connector_2.12</artifactId>
-  <version>1.4.2</version>
+  <version>1.4.2-emr714-SNAPSHOT</version>
   <packaging>jar</packaging>
   <name>Spark Structured Streaming Kinesis Connector</name>
   <description>Connector to read from and write into Kinesis from Structured Streaming Applications</description>
 
 
   <properties>
-    <spark.version>3.5.5</spark.version>
+    <spark.version>3.5.8</spark.version>
     <scala.binary.version>2.12</scala.binary.version>
-    <fasterxml.jackson.version>2.18.3</fasterxml.jackson.version>
+    <fasterxml.jackson.version>2.18.9</fasterxml.jackson.version>
+    <netty.version>4.1.138.Final</netty.version>
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
     <project.reporting.outputEncoding>UTF-8</project.reporting.outputEncoding>
     <aws.sdkv2.version>2.31.11</aws.sdkv2.version>
-    <aws.kpl.version>0.15.12</aws.kpl.version>
+    <aws.kpl.version>1.0.6</aws.kpl.version>
     <log4j.version>2.24.3</log4j.version>
-    <maven.compiler.source>1.8</maven.compiler.source>
-    <maven.compiler.target>1.8</maven.compiler.target>
+    <maven.compiler.source>17</maven.compiler.source>
+    <maven.compiler.target>17</maven.compiler.target>
   </properties>
 
   <dependencyManagement>
     <dependencies>
+      <dependency>
+        <groupId>io.netty</groupId>
+        <artifactId>netty-bom</artifactId>
+        <version>${netty.version}</version>
+        <type>pom</type>
+        <scope>import</scope>
+      </dependency>
       <dependency>
         <groupId>software.amazon.awssdk</groupId>
         <artifactId>bom</artifactId>
@@ -51,7 +59,12 @@
       <dependency>
         <groupId>com.google.protobuf</groupId>
         <artifactId>protobuf-java</artifactId>
-        <version>3.25.5</version>
+        <version>4.29.0</version>
+      </dependency>
+      <dependency>
+        <groupId>software.amazon.ion</groupId>
+        <artifactId>ion-java</artifactId>
+        <version>1.10.5</version>
       </dependency>
     </dependencies>
   </dependencyManagement>
@@ -124,7 +137,7 @@
     <dependency>
       <groupId>org.apache.hadoop</groupId>
       <artifactId>hadoop-aws</artifactId>
-      <version>3.4.1</version>
+      <version>3.4.2</version>
       <scope>test</scope>
       <exclusions>
         <exclusion>
@@ -142,9 +155,10 @@
       <groupId>com.amazonaws</groupId>
       <artifactId>aws-java-sdk</artifactId>
       <version>1.12.782</version>
+      <scope>test</scope>
     </dependency>
     <dependency>
-      <groupId>com.amazonaws</groupId>
+      <groupId>software.amazon.kinesis</groupId>
       <artifactId>amazon-kinesis-producer</artifactId>
       <version>${aws.kpl.version}</version>
     </dependency>
@@ -388,9 +402,6 @@
               <configuration>
                 <artifactSet>
                   <includes>
-                    <include>com.amazonaws:amazon-kinesis-producer:*</include>
-                    <include>com.amazonaws:aws-java-sdk-kinesis:*</include>
-                    <include>com.amazonaws:aws-java-sdk-core:*</include>
                     <include>software.amazon.glue:schema-registry-serde:*</include>
                     <include>software.amazon.awssdk:sts:*</include>
                     <include>software.amazon.awssdk:kinesis:*</include>
@@ -424,6 +435,7 @@
                     <include>software.amazon.awssdk:retries-spi:*</include>
                     <include>software.amazon.awssdk:third-party-jackson-core:*</include>
                     <include>software.amazon.awssdk:third-party-jackson-dataformat-cbor:*</include>
+                    <include>software.amazon.kinesis:amazon-kinesis-producer:*</include>
                     <include>io.dropwizard.metrics:metrics-core:*</include>
                     <include>org.reactivestreams:reactive-streams:*</include>
                     <include>io.netty:netty-common:*</include>
@@ -476,6 +488,13 @@
                     <shadedPattern>org.apache.spark.sql.connector.kinesis.shaded.software.amazon.eventstream</shadedPattern>
                     <includes>
                       <include>software.amazon.eventstream.**</include>
+                    </includes>
+                  </relocation>
+                  <relocation>
+                    <pattern>software.amazon.kinesis</pattern>
+                    <shadedPattern>org.apache.spark.sql.connector.kinesis.shaded.software.amazon.kinesis</shadedPattern>
+                    <includes>
+                      <include>software.amazon.kinesis.**</include>
                     </includes>
                   </relocation>
                   <relocation>

@@ -22,9 +22,9 @@ import java.util.concurrent.{ExecutionException, TimeUnit}
 import scala.util.Try
 import scala.util.control.NonFatal
 
-import com.amazonaws.services.kinesis.producer.{KinesisProducer, KinesisProducerConfiguration}
 import com.google.common.cache._
 import com.google.common.util.concurrent.{ExecutionError, UncheckedExecutionException}
+import software.amazon.kinesis.producer.{KinesisProducer, KinesisProducerConfiguration}
 
 import org.apache.spark.SparkEnv
 import org.apache.spark.internal.Logging
@@ -86,13 +86,39 @@ object CachedKinesisProducer extends Logging {
       KinesisOptions.DEFAULT_SINK_AGGREGATION)
       .toBoolean } getOrElse { KinesisOptions.DEFAULT_SINK_AGGREGATION.toBoolean}
 
+    val builder = ConnectorAwsCredentialsProvider.builder
+    val customProviderClass = producerConfiguration.get(
+      KinesisOptions.CUSTOM_CREDENTIAL_PROVIDER_CLASS.toLowerCase(Locale.ROOT))
+    val customProviderParam = producerConfiguration.get(
+      KinesisOptions.CUSTOM_CREDENTIAL_PROVIDER_PARAM.toLowerCase(Locale.ROOT))
+    if (customProviderClass.isDefined) {
+      builder.customCredentials(customProviderClass.get, customProviderParam)
+    }
+
+    val stsRoleArn = producerConfiguration.get(
+      KinesisOptions.STS_ROLE_ARN.toLowerCase(Locale.ROOT))
+    val stsSessionName = producerConfiguration.get(
+      KinesisOptions.STS_SESSION_NAME.toLowerCase(Locale.ROOT))
+    val stsEndpoint = producerConfiguration.get(
+      KinesisOptions.STS_ENDPOINT_URL.toLowerCase(Locale.ROOT))
+    if (stsRoleArn.isDefined) {
+      builder.stsCredentials(stsRoleArn, stsSessionName, region, stsEndpoint)
+    } else {
+      val awsAccessKeyId = producerConfiguration.get(
+        KinesisOptions.AWS_ACCESS_KEY_ID.toLowerCase(Locale.ROOT))
+      val awsSecretKey = producerConfiguration.get(
+        KinesisOptions.AWS_SECRET_KEY.toLowerCase(Locale.ROOT))
+      if (awsAccessKeyId.isDefined) {
+        builder.staticCredentials(awsAccessKeyId, awsSecretKey, None)
+      }
+    }
+    val connectorProvider = builder.build()
+
     val kinesisProducerConfiguration = new KinesisProducerConfiguration()
       .setRecordMaxBufferedTime(recordMaxBufferedTime)
       .setMaxConnections(maxConnections)
       .setAggregationEnabled(aggregation)
-      .setCredentialsProvider(
-        com.amazonaws.auth.DefaultAWSCredentialsProviderChain.getInstance
-      )
+      .setCredentialsProvider(connectorProvider.provider)
       .setRegion(region)
       .setRecordTtl(recordTTL)
 
